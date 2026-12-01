@@ -1,3 +1,3 @@
 # Probabilistic Machine Learning 2026/2027
 
-Assignments for the course Probabilistic Machine Learning (PLM)
+Assignments for the course Probabilistic Machine Learning (PML)
