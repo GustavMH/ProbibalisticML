@@ -57,3 +57,18 @@ ax1.set(xlim=(-3, 3), title=f"Uniform n={len(S1)}")
 ax2.hist(S2, bins=1000)
 ax2.set(xlim=(-3, 3), title=f"Gaussian n={len(S2)}")
 plt.show()
+
+def importance_sample_unnormalized(rng, target_density, proposal, n, f=None):
+    f = f if f else lambda x: x
+    prop_density, prop_sampler = proposal
+    prop_samples = prop_sampler(rng, n)
+    weights = target_density(prop_samples) / prop_density(prop_samples)
+    return np.sum(weights*f(prop_samples)) / np.sum(weights)
+
+U3 = importance_sample_unnormalized(
+    rng,
+    p_tilde,
+    (lambda x: p_normal(x), lambda rng, n: rng.normal(size=n)),
+    n=10000,
+    f = lambda x: x*x
+)
