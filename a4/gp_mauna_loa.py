@@ -17,13 +17,13 @@ def special_kernel(X,Xprime, eta):
 #load and normalize Mauna Loa data 
 data = np.genfromtxt('co2_mm_mlo.csv', delimiter=',')
 #10 years of data for learning
-X = data[:120,2]-1958
+X = (data[:120,2]-1958).reshape(-1,1)
 y_raw = data[:120,3]
 y_mean = np.mean(y_raw)
 y_std = np.sqrt(np.var(y_raw))
 y = (y_raw-y_mean)/y_std
 #the next 5 years for prediction
-X_predict = data[120:180,2]-1958
+X_predict = (data[120:180,2]-1958).reshape(-1,1)
 y_predict = data[120:180,3]
 
 # B) todo: implement this
@@ -49,28 +49,39 @@ def optimize_params(ranges, kernel, Ngrid):
     return noise_var, eta
 
 # B) todo: implement the posterior distribution, i.e. the distribution of f^star
-def conditional(X, y, noise_var, eta, kernel):
-    # todo: Write the function...
-    # See eq. 66 in the lecture notes. Note that there is a small error: Instead of (S) it should be K(S)
+def conditional(X, X_predict, y, noise_var, eta, kernel):
     K = kernel(X, X, eta)
-    C = K + noise_var * np.identity(len(y))
+    K_cross = kernel(X, X_predict, eta)
+    K_star = kernel(X_predict, X_predict, eta)
 
-    mustar = K.T @ np.linalg.solve(C, y)
-    Sigmastar = K - K.T @ np.linalg.solve(C, K)
+    C = K + noise_var * np.eye(len(y))
+
+    mustar = K_cross.T @ np.linalg.solve(C, y)
+    Sigmastar = K_star - K_cross.T @ np.linalg.solve(C, K_cross)
 
     return mustar, Sigmastar
 
-# C) todo: adapt this
-kernel = gaussian_kernel # todo: change to new kernel
-ranges = ((1.e-4,10), (1.e-4,10)) # todo: change to the new parameters
+# # # C) todo: adapt this
+# # kernel = gaussian_kernel # todo: change to new kernel
+# # ranges = ((1.e-4,10), (1.e-4,10)) # todo: change to the new parameters
+# kernel = special_kernel
+# ranges = (
+#     (1.e-4, 10),    # Noise variance
+#     (1.e-4, 10),    # a
+#     (0, np.pi)  # b: A range of pi is sufficient here since the product of the two sine functions is pi-periodic. But 2 pi is fine as well.
+# )
 
-Ngrid = 10
-noise_var, eta = optimize_params(ranges, kernel, Ngrid)
-print("optimal params:", noise_var, eta)
+# Ngrid = 10
+# noise_var, eta = optimize_params(ranges, kernel, Ngrid)
+# print("optimal params:", noise_var, eta)
+kernel = gaussian_kernel
+eta = 2
+noise_var = 0.01
 
 # B) todo: use the learned GP to predict on the observations at X_predict
-prediction_mean_gp, Sigma_gp = conditional(X, y, noise_var, eta, kernel)
-var_gp = np.diag(Sigma_gp) # We only need the diagonal term of the covariance matrix for the plots.
+# B) Use the learned GP to predict at X_predict
+prediction_mean_gp, Sigma_gp = conditional(X, X_predict, y, noise_var, eta, kernel)
+var_gp = np.diag(Sigma_gp)
 
 #plotting code for your convenience
 plt.figure(dpi=400,figsize=(6,3))
@@ -85,3 +96,4 @@ plt.xlabel("year")
 plt.ylabel("co2(ppm)")
 plt.legend()
 plt.tight_layout()
+plt.savefig("gp_mauna_loa.png")

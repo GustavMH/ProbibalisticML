@@ -99,21 +99,61 @@ class Model:
 
 
 
-# Instantiate the Model object
-model=Model()
-kernel = pyro.infer.NUTS(model)
-mcmc = pyro.infer.MCMC(kernel, num_samples=S, warmup_steps=200)
-mcmc.run(x, y)
+if __name__ == "__main__":
 
-posterior_samples = mcmc.get_samples()
+    # Instantiate the Model object
+    model = Model()
+    kernel = pyro.infer.NUTS(model)
 
-posterior_predictive = pyro.infer.Predictive(
-    model,
-    posterior_samples=posterior_samples,
-    return_sites=["logits"],
-)(x_test, None)
+    mcmc = pyro.infer.MCMC(
+        kernel,
+        num_samples=S,
+        warmup_steps=200,
+        num_chains=4
+    )
 
-# Print accuracy
-logits=posterior_predictive['logits']
-print("Shape of posterior preditive for y (logits):", logits.shape)
-print("Success: %.2f" % accuracy(logits, y_test))
+    mcmc.run(x, y)
+
+    # Convert samples to ArviZ InferenceData
+    data = arviz.from_pyro(mcmc)
+
+    # R-hat, ESS and MCSE
+    summary = arviz.summary(data, round_to=4)
+    print(summary.to_string())
+
+    print("Maximum R-hat:", summary["r_hat"].max())
+    print("Minimum bulk ESS:", summary["ess_bulk"].min())
+    print("Minimum tail ESS:", summary["ess_tail"].min())
+    print("Maximum MCSE mean:", summary["mcse_mean"].max())
+    print("Maximum MCSE sd:", summary["mcse_sd"].max())
+
+    # Trace plots just to see it
+    arviz.plot_trace(data, var_names=["b3"], compact=False)
+    plt.tight_layout()
+    plt.savefig("trace_plots.png")
+    plt.close()
+
+    # Rank plots just to see it
+    arviz.plot_rank(data, var_names=["b3"])
+    plt.tight_layout()
+    plt.savefig("rank_plots.png")
+    plt.close()
+
+    # Divergent transitions
+    divergences = data.sample_stats["diverging"].sum().item()
+    print("Number of divergences:", divergences)
+
+    # Obtain posterior samples
+    posterior_samples = mcmc.get_samples()
+
+    # Posterior predictive
+    posterior_predictive = pyro.infer.Predictive(
+        model,
+        posterior_samples=posterior_samples,
+        return_sites=["logits"],
+    )(x_test, None)
+
+    # Print accuracy
+    logits = posterior_predictive["logits"]
+    print("Shape:", logits.shape)
+    print("Accuracy: %.2f" % accuracy(logits, y_test))
